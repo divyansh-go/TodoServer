@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 )
 
@@ -28,6 +33,54 @@ func main() {
 		MaxHeaderBytes:    1 << 20,
 	}
 
-	log.Println("The server started running.......")
-	server.ListenAndServe()
+	errCh := make(chan error, 1)
+
+	go func() {
+		log.Println("The server started running.......")
+		errCh <- server.ListenAndServe()
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(stop)
+
+	select {
+	case sig := <-stop:
+		log.Println("Shutdown signal received:", sig)
+
+	case err := <-errCh:
+		if !errors.Is(err, http.ErrServerClosed) {
+			log.Println("Server error:", err)
+		}
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+	defer cancel()
+
+	log.Println("Starting graceful shutdown.....")
+
+	shutErr := server.Shutdown(ctx)
+
+	if shutErr != nil {
+		log.Println("Graceful shutdown failed:", shutErr)
+
+		closeErr := server.Close()
+
+		if closeErr != nil {
+			log.Println("Forces shutdown failed:", closeErr)
+		}
+	}
+
+	err := <-errCh
+
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Println("Server stopped with an unexpected error:", err)
+	}
+
+	log.Println("Server Exited")
+
 }
