@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 func todo(w http.ResponseWriter, r *http.Request) {
@@ -19,7 +20,7 @@ func todo(w http.ResponseWriter, r *http.Request) {
 		slc, n := readfile(w)
 		if n == 1 {
 
-			break
+			return
 		}
 
 		data, err := json.Marshal(slc)
@@ -27,7 +28,7 @@ func todo(w http.ResponseWriter, r *http.Request) {
 
 			log.Println("Failed to encode the given JSON data.")
 			errencode(w, http.StatusInternalServerError, mssg)
-			break
+			return
 		}
 		fmt.Fprintln(w, string(data))
 
@@ -37,7 +38,7 @@ func todo(w http.ResponseWriter, r *http.Request) {
 
 			log.Println("Client Error: Failed to send valid media-type")
 			errencode(w, http.StatusUnsupportedMediaType, "Please send a valid media-type along with appropriate Header")
-			break
+			return
 		}
 
 		var f Field
@@ -51,46 +52,45 @@ func todo(w http.ResponseWriter, r *http.Request) {
 
 			log.Println("Client error: Failed to provide the proper JSON data.")
 			errencode(w, http.StatusBadRequest, "Invalid JSON. Please follow the following format:-\n*Example:- {\"Title\":\"non-empty string\",\"Completed\":bool}\n*Ensure both values are passed.\n*ID is assigned by us.")
-			break
+			return
 		}
 
-		if *t.Title == "" {
+		if strings.TrimSpace(*t.Title) == "" {
 
 			log.Println("Client error: Failed to provide the proper JSON data.")
 			errencode(w, http.StatusBadRequest, "Invalid Input. Title cannot be empty.")
 
-			break
+			return
 
-		} else {
+		}
 
-			slc, n := readfile(w)
-			if n == 1 {
+		slc, n := readfile(w)
+		if n == 1 {
 
-				break
+			return
+		}
+
+		newid := rand.Intn(9000) + 1000
+
+	restart:
+		for _, val := range slc {
+
+			if *val.ID == newid {
+
+				newid = rand.Intn(9000) + 1000
+				goto restart
 			}
+		}
 
-			newid := rand.Intn(9000) + 1000
+		f.ID = &newid
+		f.Title = t.Title
+		f.Completed = t.Completed
 
-		restart:
-			for _, val := range slc {
+		slc = append(slc, f)
 
-				if *val.ID == newid {
-
-					newid = rand.Intn(9000) + 1000
-					goto restart
-				}
-			}
-
-			f.ID = &newid
-			f.Title = t.Title
-			f.Completed = t.Completed
-
-			slc = append(slc, f)
-
-			num := writefile(slc, w)
-			if num == 1 {
-				break
-			}
+		num := writefile(slc, w)
+		if num == 1 {
+			return
 		}
 
 		w.WriteHeader(http.StatusCreated)
@@ -145,7 +145,7 @@ exists:
 		slc1, n := readfile(w)
 		if n == 1 {
 
-			break
+			return
 		}
 
 		for _, val := range slc1 {
@@ -169,7 +169,7 @@ exists:
 
 			log.Println("Client Error: Failed to send valid media-type")
 			errencode(w, http.StatusUnsupportedMediaType, "Please send a valid media-type along with appropriate Header")
-			break
+			return
 		}
 
 		var t Temp
@@ -178,38 +178,28 @@ exists:
 		decoder.DisallowUnknownFields()
 		err := decoder.Decode(&t)
 
-		if err != nil || (t.Title == nil && t.Completed == nil) {
+		if err != nil || t.Title == nil || t.Completed == nil {
 
 			log.Println("Client Error: Failed to provide the proper JSON data.")
-			errencode(w, http.StatusBadRequest, "Invalid JSON. Please follow the following format.\nExample:- {\"Title\":\"non-empty string\",\"Completed\":bool}\nPlease send atleast either of the two fields or both.")
-			break
+			errencode(w, http.StatusBadRequest, "Invalid JSON. Please follow the following format .\nExample:- {\"Title\":\"non-empty string\",\"Completed\":bool}")
+			return
 		}
 
-		if t.Title != nil {
+		if strings.TrimSpace(*t.Title) == "" {
 
-			if *t.Title == "" {
-
-				log.Println("Client Error: Failed to provide the proper JSON data.")
-				errencode(w, http.StatusBadRequest, "Invalid Input. Title cannot be empty.")
-				break
-			}
+			log.Println("Client Error: Failed to provide the proper JSON data.")
+			errencode(w, http.StatusBadRequest, "Invalid Input. Title cannot be empty.")
+			return
 		}
 
 		s, n := readfile(w)
 		if n == 1 {
 
-			break
+			return
 		}
 
-		if t.Title != nil {
-
-			*s[index].Title = *t.Title
-		}
-
-		if t.Completed != nil {
-
-			*s[index].Completed = *t.Completed
-		}
+		*s[index].Title = *t.Title
+		*s[index].Completed = *t.Completed
 
 		writefile(s, w)
 
@@ -217,7 +207,7 @@ exists:
 		data, n := readfile(w)
 		if n == 1 {
 
-			break
+			return
 		}
 
 		data = append(data[:index], data[index+1:]...)
@@ -225,7 +215,7 @@ exists:
 		n = writefile(data, w)
 		if n == 1 {
 
-			break
+			return
 		}
 
 		w.WriteHeader(http.StatusNoContent)
