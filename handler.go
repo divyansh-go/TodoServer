@@ -203,6 +203,52 @@ exists:
 
 		writefile(s, w)
 
+	case "PATCH":
+		if r.Header.Get("Content-Type") != "application/json" {
+
+			log.Println("Client Error: Failed to send valid media-type")
+			errencode(w, http.StatusUnsupportedMediaType, "Please send a valid media-type along with appropriate Header")
+			return
+		}
+
+		var t Temp
+
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		err := decoder.Decode(&t)
+
+		if err != nil || (t.Title == nil && t.Completed == nil) {
+
+			log.Println("Client Error: Failed to provide the proper JSON data.")
+			errencode(w, http.StatusBadRequest, "Invalid JSON. Please follow the following format .\nExample:- {\"Title\":\"non-empty string\",\"Completed\":bool}")
+			return
+		}
+
+		s, n := readfile(w)
+		if n == 1 {
+
+			return
+		}
+
+		if t.Title != nil {
+
+			if strings.TrimSpace(*t.Title) == "" {
+
+				log.Println("Client Error: Failed to provide the proper JSON data.")
+				errencode(w, http.StatusBadRequest, "Invalid Input. Title cannot be empty.")
+				return
+			}
+
+			*s[index].Title = *t.Title
+		}
+
+		if t.Completed != nil {
+
+			*s[index].Completed = *t.Completed
+		}
+
+		writefile(s, w)
+
 	case "DELETE":
 		data, n := readfile(w)
 		if n == 1 {
