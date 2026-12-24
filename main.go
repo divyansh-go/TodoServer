@@ -18,7 +18,7 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/todos", todo)
-	mux.HandleFunc("/todos/", todoid)
+	mux.HandleFunc("/todos/{id}", todoid)
 	mux.HandleFunc("/", welcome)
 
 	serverlog := loggingMiddleware(mux)

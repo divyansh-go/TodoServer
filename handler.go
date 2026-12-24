@@ -7,7 +7,6 @@ import (
 	"math/rand"
 	"net/http"
 	"strconv"
-	"strings"
 )
 
 func todo(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +107,7 @@ func todoid(w http.ResponseWriter, r *http.Request) {
 
 	var index int
 
-	id, err := strconv.Atoi(strings.TrimLeft(r.URL.Path, "todos/"))
+	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 
 		log.Println("Client Error: Failed to send a valid ID.")
